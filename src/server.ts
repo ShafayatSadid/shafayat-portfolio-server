@@ -1,5 +1,5 @@
 // src/server.ts
-import "dotenv/config"; // এটি সরাসরি dotenv.config() রান করবে, সবার আগে
+import "dotenv/config"; 
 
 import app from "./app.js";
 import { connectToDatabase } from "./db/mongodb.js";

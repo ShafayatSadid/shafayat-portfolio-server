@@ -5,7 +5,7 @@ import testimonialRoutes from "./routes/testimonials.js";
 import contactRoutes from "./routes/contact.js";
 import projectRoutes from "./routes/projects.js";
 import blogRoutes from "./routes/blogs.js";
-import dashboardRoutes from "./routes/dashboard.js"; // নতুন ইমপোর্ট
+import dashboardRoutes from "./routes/dashboard.js"; 
 
 const app = express();
 
@@ -20,7 +20,7 @@ app.use("/api/testimonials", testimonialRoutes);
 app.use("/api/contact", contactRoutes);
 app.use("/api/projects", projectRoutes);
 app.use("/api/blogs", blogRoutes);
-app.use("/api/dashboard", dashboardRoutes); // রাউট যুক্ত করা হলো
+app.use("/api/dashboard", dashboardRoutes); 
 
 app.use((err: Error, req: Request, res: Response, next: NextFunction) => {
   console.error(err.stack);
@@ -28,3 +28,4 @@ app.use((err: Error, req: Request, res: Response, next: NextFunction) => {
 });
 
 export default app;
+

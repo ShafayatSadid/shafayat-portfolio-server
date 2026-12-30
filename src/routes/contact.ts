@@ -7,7 +7,7 @@ import { verifyAdmin } from "../middleware/auth.js";
 
 const router = Router();
 
-// ১. POST: কন্ট্যাক্ট ফর্ম সাবমিট (পাবলিক)
+// POST: ফর্ম সাবমিট (এখন শুধু ডেটাবেসে সেভ করবে)
 router.post("/", async (req: Request, res: Response) => {
   try {
     const { name, email, message } = req.body;
@@ -21,27 +21,6 @@ router.post("/", async (req: Request, res: Response) => {
     const newContact: Contact = { name, email, message, createdAt: new Date() };
     await db.collection<Contact>("contacts").insertOne(newContact);
 
-    const web3formsKey = process.env.WEB3FORMS_ACCESS_KEY as string;
-    if (web3formsKey) {
-      const response = await fetch("https://api.web3forms.com/submit", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Accept: "application/json",
-        },
-        body: JSON.stringify({
-          access_key: web3formsKey,
-          name,
-          email,
-          message,
-        }),
-      });
-
-      if (!response.ok) {
-        console.error("Web3Forms failed:", await response.text());
-      }
-    }
-
     res.status(201).json({ success: true, message: "Message sent successfully" });
   } catch (error) {
     console.error("Contact error:", error);
@@ -49,14 +28,14 @@ router.post("/", async (req: Request, res: Response) => {
   }
 });
 
-// ২. GET: সব মেসেজ দেখা (শুধু অ্যাডমিন)
+// GET: সব মেসেজ দেখা (শুধু অ্যাডমিন)
 router.get("/", verifyAdmin, async (req: Request, res: Response) => {
   const { db } = await connectToDatabase();
   const messages = await db.collection<Contact>("contacts").find().sort({ createdAt: -1 }).toArray();
   res.status(200).json(messages);
 });
 
-// ৩. DELETE: মেসেজ ডিলিট (শুধু অ্যাডমিন)
+// DELETE: মেসেজ ডিলিট (শুধু অ্যাডমিন)
 router.delete("/:id", verifyAdmin, async (req: Request<{ id: string }>, res: Response) => {
   const { db } = await connectToDatabase();
   const id = req.params.id;

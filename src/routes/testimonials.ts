@@ -7,38 +7,45 @@ import { verifyAdmin } from "../middleware/auth.js";
 
 const router = Router();
 
-// ১. GET: সব রিভিউ (পাবলিক)
+// ১. GET — শুধু approved (public)
 router.get("/", async (req: Request, res: Response) => {
   const { db } = await connectToDatabase();
-  const testimonials = await db.collection<Testimonial>("testimonials").find().sort({ createdAt: -1 }).toArray();
+  const testimonials = await db
+    .collection<Testimonial>("testimonials")
+    .find({ status: "approved" })
+    .sort({ createdAt: -1 })
+    .toArray();
   res.status(200).json(testimonials);
 });
 
-// ২. GET: নির্দিষ্ট রিভিউ (এডিটের জন্য - শুধু অ্যাডমিন)
-router.get("/edit/:id", verifyAdmin, async (req: Request<{ id: string }>, res: Response) => {
+// ২. GET /admin — সব (admin)
+router.get("/admin", verifyAdmin, async (req: Request, res: Response) => {
   const { db } = await connectToDatabase();
-  const id = req.params.id;
-
-  if (!ObjectId.isValid(id)) {
-    res.status(400).json({ error: "Invalid ObjectId" });
-    return;
-  }
-
-  const testimonial = await db.collection<Testimonial>("testimonials").findOne({ _id: new ObjectId(id) });
-  if (!testimonial) {
-    res.status(404).json({ error: "Testimonial not found" });
-    return;
-  }
-  res.status(200).json(testimonial);
+  const testimonials = await db
+    .collection<Testimonial>("testimonials")
+    .find()
+    .sort({ createdAt: -1 })
+    .toArray();
+  res.status(200).json(testimonials);
 });
 
-// ৩. POST: নতুন রিভিউ তৈরি (শুধু অ্যাডমিন)
-router.post("/", verifyAdmin, async (req: Request, res: Response) => {
+// ৩. POST — public review (status সবসময় pending)
+router.post("/", async (req: Request, res: Response) => {
   const { db } = await connectToDatabase();
-  const body = req.body as Omit<Testimonial, "_id" | "createdAt">;
-  
+  const body = req.body as Partial<Testimonial>;
+
+  if (!body.name?.trim() || !body.role?.trim() || !body.feedback?.trim() || !body.rating) {
+    res.status(400).json({ error: "All required fields must be provided" });
+    return;
+  }
+
   const newTestimonial: Testimonial = {
-    ...body,
+    name: body.name.trim(),
+    role: body.role.trim(),
+    feedback: body.feedback.trim(),
+    rating: Math.min(5, Math.max(1, Number(body.rating))),
+    image: body.image || undefined,
+    status: "pending",
     createdAt: new Date(),
   };
 
@@ -46,37 +53,28 @@ router.post("/", verifyAdmin, async (req: Request, res: Response) => {
   res.status(201).json({ ...newTestimonial, _id: result.insertedId });
 });
 
-// ৪. PUT: রিভিউ আপডেট (শুধু অ্যাডমিন)
-router.put("/:id", verifyAdmin, async (req: Request<{ id: string }>, res: Response) => {
+// ৪. PATCH /:id/approve — admin
+router.patch("/:id/approve", verifyAdmin, async (req: Request<{ id: string }>, res: Response) => {
   const { db } = await connectToDatabase();
   const id = req.params.id;
+  if (!ObjectId.isValid(id)) { res.status(400).json({ error: "Invalid ObjectId" }); return; }
 
-  if (!ObjectId.isValid(id)) {
-    res.status(400).json({ error: "Invalid ObjectId" });
-    return;
-  }
-
-  const body = req.body as Partial<Testimonial>;
-  const result = await db.collection<Testimonial>("testimonials").updateOne(
-    { _id: new ObjectId(id) },
-    { $set: body }
-  );
-
-  res.status(200).json({ message: "Updated successfully", modifiedCount: result.modifiedCount });
+  const result = await db
+    .collection<Testimonial>("testimonials")
+    .updateOne({ _id: new ObjectId(id) }, { $set: { status: "approved" } });
+  res.status(200).json({ message: "Approved", modifiedCount: result.modifiedCount });
 });
 
-// ৫. DELETE: রিভিউ ডিলিট (শুধু অ্যাডমিন)
+// ৫. DELETE /:id — admin
 router.delete("/:id", verifyAdmin, async (req: Request<{ id: string }>, res: Response) => {
   const { db } = await connectToDatabase();
   const id = req.params.id;
+  if (!ObjectId.isValid(id)) { res.status(400).json({ error: "Invalid ObjectId" }); return; }
 
-  if (!ObjectId.isValid(id)) {
-    res.status(400).json({ error: "Invalid ObjectId" });
-    return;
-  }
-
-  const result = await db.collection<Testimonial>("testimonials").deleteOne({ _id: new ObjectId(id) });
-  res.status(200).json({ message: "Deleted successfully", deletedCount: result.deletedCount });
+  const result = await db
+    .collection<Testimonial>("testimonials")
+    .deleteOne({ _id: new ObjectId(id) });
+  res.status(200).json({ message: "Deleted", deletedCount: result.deletedCount });
 });
 
 export default router;
